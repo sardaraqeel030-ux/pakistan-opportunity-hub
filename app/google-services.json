@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "142863894409",
+    "project_id": "pakistan-opportunity-hub",
+    "storage_bucket": "pakistan-opportunity-hub.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:142863894409:android:758f4d5d8cfd9ccf488358",
+        "android_client_info": {
+          "package_name": "com.pakistanopportunityhub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBEPSGZPV43q3kBmen1hm5iGsIPfivRG8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
