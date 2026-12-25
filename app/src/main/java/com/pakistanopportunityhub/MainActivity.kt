@@ -1,3 +1,4 @@
+
 package com.pakistanopportunityhub
 
 import android.os.Bundle
@@ -16,11 +17,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.firestore.FirebaseFirestore
+
+data class Opportunity(
+    val title: String = "",
+    val category: String = "",
+    val organization: String = "",
+    val province: String = "",
+    val education: String = "",
+    val description: String = "",
+    val officialUrl: String = "",
+    val sourceUrl: String = ""
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { OpportunityApp() }
+        setContent {
+            OpportunityApp()
+        }
     }
 }
 
@@ -28,10 +43,63 @@ class MainActivity : ComponentActivity() {
 fun OpportunityApp() {
     val navy = Color(0xFF102A43)
     val green = Color(0xFF16845B)
-    val categories = listOf("Jobs", "Scholarships", "Internships", "Admissions")
+
+    val categories = listOf(
+        "Jobs", "Scholarships", "Internships", "Admissions"
+    )
 
     var selected by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
+    var opportunities by remember { mutableStateOf<List<Opportunity>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+
+    DisposableEffect(Unit) {
+        val listener = FirebaseFirestore.getInstance()
+            .collection("opportunities")
+            .whereEqualTo("status", "published")
+            .addSnapshotListener { snapshot, exception ->
+
+                if (exception != null) {
+                    error = exception.message ?: "Unable to load opportunities"
+                    loading = false
+                } else {
+                    opportunities = snapshot?.documents?.map { doc ->
+                        Opportunity(
+                            title = doc.getString("title") ?: "",
+                            category = doc.getString("category") ?: "",
+                            organization = doc.getString("organization") ?: "",
+                            province = doc.getString("province") ?: "",
+                            education = doc.getString("education") ?: "",
+                            description = doc.getString("description") ?: "",
+                            officialUrl = doc.getString("officialUrl") ?: "",
+                            sourceUrl = doc.getString("sourceUrl") ?: ""
+                        )
+                    } ?: emptyList()
+
+                    error = ""
+                    loading = false
+                }
+            }
+
+        onDispose {
+            listener.remove()
+        }
+    }
+
+    val filtered = opportunities.filter { opportunity ->
+        val categoryMatch =
+            selected == "All" || opportunity.category.equals(selected, true)
+
+        val searchMatch =
+            opportunity.title.contains(search, true) ||
+            opportunity.organization.contains(search, true) ||
+            opportunity.province.contains(search, true) ||
+            opportunity.description.contains(search, true) ||
+            opportunity.education.contains(search, true)
+
+        categoryMatch && searchMatch
+    }
 
     MaterialTheme {
         Column(
@@ -59,7 +127,9 @@ fun OpportunityApp() {
             }
 
             ScrollableTabRow(
-                selectedTabIndex = if (selected == "All") 0 else categories.indexOf(selected) + 1,
+                selectedTabIndex =
+                    if (selected == "All") 0
+                    else categories.indexOf(selected) + 1,
                 containerColor = Color.White
             ) {
                 (listOf("All") + categories).forEach { category ->
@@ -95,43 +165,11 @@ fun OpportunityApp() {
                         value = search,
                         onValueChange = { search = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Search opportunities") },
+                        placeholder = {
+                            Text("Search opportunities")
+                        },
                         singleLine = true
                     )
-                }
-
-                item {
-                    Text(
-                        "Browse by Category",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                items(categories.filter {
-                    (selected == "All" || selected == it) &&
-                    it.contains(search, ignoreCase = true)
-                }) { category ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.White
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                category,
-                                modifier = Modifier.weight(1f),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 17.sp
-                            )
-                            Text("Explore", color = green)
-                        }
-                    }
                 }
 
                 item {
@@ -140,10 +178,65 @@ fun OpportunityApp() {
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        "Verified listings will appear here.",
-                        color = Color.Gray
-                    )
+                }
+
+                if (loading) {
+                    item {
+                        CircularProgressIndicator()
+                        Text("Loading opportunities...")
+                    }
+                } else if (error.isNotEmpty()) {
+                    item {
+                        Text(
+                            "Error: $error",
+                            color = Color.Red
+                        )
+                    }
+                } else if (filtered.isEmpty()) {
+                    item {
+                        Text(
+                            "No opportunities found.",
+                            color = Color.Gray
+                        )
+                    }
+                } else {
+                    items(filtered) { opportunity ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color.White
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement =
+                                    Arrangement.spacedBy(7.dp)
+                            ) {
+                                Text(
+                                    opportunity.title,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = navy
+                                )
+
+                                Text(
+                                    opportunity.category,
+                                    color = green,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+
+                                Text("Organization: ${opportunity.organization}")
+                                Text("Province: ${opportunity.province}")
+                                Text("Education: ${opportunity.education}")
+
+                                Text(
+                                    opportunity.description,
+                                    color = Color.DarkGray
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
